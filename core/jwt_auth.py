@@ -13,7 +13,7 @@ def token_response(token: str):
 
 
 def sign_jwt(email, id):
-    payload = {'identifier': {'email': email, 'id': id}, 'exp': time.time() + 600}
+    payload = {'identifier': {'email': email, 'id': id}, 'exp': time.time() + 1800}
     token = jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
     return token_response(token)
 
