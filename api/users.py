@@ -28,6 +28,9 @@ async def register_user(user: UserCreate, session: SessionDep, background_task: 
     await session.flush()
 
     otp = OTP.generate(user_obj.email)
+    print("*" * 80)
+    print(f"otp code for {user_obj.email}: {otp}")
+    print("*" * 80)
     session.add(otp)
 
     await session.commit()
