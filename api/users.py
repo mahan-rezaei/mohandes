@@ -1,11 +1,11 @@
 from fastapi import APIRouter, status, HTTPException
 from fastapi.params import Depends
 from dependencies import SessionDep
-from schemas.users import UserCreate, UserVerify, UserLogin
+from schemas.users import UserCreate, UserVerify, UserLogin, RefreshToken
 from sqlmodel import select, desc
 from models.users import User, OTP
 from core.security import Hasher
-from core.jwt_auth import sign_jwt
+from core.jwt_auth import sign_jwt, decode_jwt, create_token, ACCESS_TOKEN_EXPIRE
 from fastapi.background import BackgroundTasks
 from services.smtp import send_email
 from dependencies import get_current_user
@@ -77,3 +77,25 @@ async def login_user(user_data: UserLogin, session: SessionDep):
                             detail="Invalid email or password.")
 
     return sign_jwt(user_instance.email, user_instance.id)
+
+
+@router.post('/refresh', status_code=status.HTTP_200_OK)
+async def refresh_token(data: RefreshToken, session: SessionDep):
+    payload = decode_jwt(data.refresh_token)
+
+    if not payload or not payload.get('type') != 'refresh':
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Invalid refresh token.")
+
+    identifier = payload['identifier']
+
+    access_token = create_token(
+        identifier['email'],
+        identifier['id'],
+        'access',
+        ACCESS_TOKEN_EXPIRE)
+
+    return {
+        'access_token': access_token,
+        'token_type': 'bearer',
+    }
