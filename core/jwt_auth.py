@@ -7,7 +7,7 @@ from fastapi import Request, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 
-JWT_SECRET = "your-secret-key"
+JWT_SECRET = "7295d8024fd5108724d4eb2438754489425f4f14c0d2f43e3b2420faa6e418b2"
 JWT_ALGORITHM = "HS256"
 
 ACCESS_TOKEN_EXPIRE = 15 * 60
@@ -51,13 +51,23 @@ def sign_jwt(email: str, user_id: int):
 
 def decode_jwt(token: str):
     try:
-        return jwt.decode(
+        decoded_token = jwt.decode(
             token,
             JWT_SECRET,
             algorithms=[JWT_ALGORITHM]
         )
-    except jwt.InvalidTokenError:
-        return None
+        return decoded_token
+
+    except jwt.ExpiredSignatureError:
+        print("TOKEN EXPIRED")
+
+    except jwt.InvalidSignatureError:
+        print("INVALID SIGNATURE - CHECK JWT_SECRET")
+
+    except jwt.InvalidTokenError as e:
+        print(f"INVALID TOKEN: {repr(e)}")
+
+    return None
 
 
 class JWTBearer(HTTPBearer):

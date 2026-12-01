@@ -83,7 +83,7 @@ async def login_user(user_data: UserLogin, session: SessionDep):
 async def refresh_token(data: RefreshToken, session: SessionDep):
     payload = decode_jwt(data.refresh_token)
 
-    if not payload or not payload.get('type') != 'refresh':
+    if not payload or payload.get('type') != 'refresh':
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
                             detail="Invalid refresh token.")
 
