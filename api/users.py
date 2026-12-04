@@ -2,7 +2,7 @@ from fastapi import APIRouter, status, HTTPException
 from fastapi.params import Depends
 from dependencies import SessionDep
 from schemas.users import (UserCreate, UserVerify, UserLogin, RefreshToken,
-                           ProfileRead)
+                           ProfileRead, UserChangePassword)
 from sqlmodel import select, desc
 from models.users import User, OTP, Profile
 from core.security import Hasher
@@ -110,6 +110,10 @@ async def refresh_token(data: RefreshToken, session: SessionDep):
         'token_type': 'bearer',
     }
 
+
+@router.post('/change-password', status_code=status.HTTP_200_OK)
+async def change_password(data: UserChangePassword, session: SessionDep, current_user: User=Depends(get_current_user)):
+    pass
 
 @router.get('/profile', status_code=status.HTTP_200_OK, response_model=ProfileRead)
 async def get_user_profile(session: SessionDep, current_user: User=Depends(get_current_user)):

@@ -31,6 +31,12 @@ class RefreshToken(BaseModel):
     refresh_token: str
 
 
+class UserChangePassword(BaseModel):
+    old_password: str
+    password: str
+    confirm_password: str
+
+
 class ProfileRead(BaseModel):
     id: int
     bio: str | None
