@@ -1,4 +1,4 @@
-from sqlmodel import SQLModel, Field
+from sqlmodel import SQLModel, Field, Relationship
 from datetime import datetime, timedelta
 import string
 import secrets
@@ -12,6 +12,19 @@ class User(SQLModel, table=True):
     password: str
 
     is_verified: bool = Field(default=False, nullable=True)
+
+    profile: "Profile" = Relationship(back_populates="user", cascade_delete=True)
+
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
+
+
+class Profile(SQLModel, table=True):
+    id: int = Field(default=None, primary_key=True)
+    bio: str = Field(max_length=258)
+
+    user_id: int = Field(foreign_key="user.id", unique=True, ondelete="CASCADE")
+    user: "User" = Relationship(back_populates="profile")
 
     created_at: datetime = Field(default_factory=datetime.now)
     updated_at: datetime = Field(default_factory=datetime.now)
