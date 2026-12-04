@@ -21,7 +21,7 @@ class User(SQLModel, table=True):
 
 class Profile(SQLModel, table=True):
     id: int = Field(default=None, primary_key=True)
-    bio: str = Field(max_length=258)
+    bio: str = Field(max_length=258, nullable=True)
 
     user_id: int = Field(foreign_key="user.id", unique=True, ondelete="CASCADE")
     user: "User" = Relationship(back_populates="profile")

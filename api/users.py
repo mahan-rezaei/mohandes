@@ -1,9 +1,10 @@
 from fastapi import APIRouter, status, HTTPException
 from fastapi.params import Depends
 from dependencies import SessionDep
-from schemas.users import UserCreate, UserVerify, UserLogin, RefreshToken
+from schemas.users import (UserCreate, UserVerify, UserLogin, RefreshToken,
+                           ProfileRead)
 from sqlmodel import select, desc
-from models.users import User, OTP
+from models.users import User, OTP, Profile
 from core.security import Hasher
 from core.jwt_auth import sign_jwt, decode_jwt, create_token, ACCESS_TOKEN_EXPIRE
 from fastapi.background import BackgroundTasks
@@ -108,3 +109,15 @@ async def refresh_token(data: RefreshToken, session: SessionDep):
         'access_token': access_token,
         'token_type': 'bearer',
     }
+
+
+@router.get('/profile', status_code=status.HTTP_200_OK, response_model=ProfileRead)
+async def get_user_profile(session: SessionDep, current_user: User=Depends(get_current_user)):
+    result = await session.exec(select(Profile).where(Profile.user_id==current_user.id))
+    user_profile = result.first()
+
+    if not user_profile:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="this user does not have profile.")
+
+    return user_profile

@@ -29,3 +29,12 @@ class UserLogin(BaseModel):
 
 class RefreshToken(BaseModel):
     refresh_token: str
+
+
+class ProfileRead(BaseModel):
+    id: int
+    bio: str | None
+
+    user: UserRead
+    created_at: datetime
+    updated_at: datetime
