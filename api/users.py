@@ -16,11 +16,17 @@ router = APIRouter(prefix="/users")
 
 @router.post('/register', status_code=status.HTTP_200_OK)
 async def register_user(user: UserCreate, session: SessionDep, background_task: BackgroundTasks):
-    user_exists = await session.exec(select(User).where(User.email==user.email))
+    existing_user = await session.exec(select(User).where((User.email==user.email) | (User.username==user.username)))
+    existing_user = existing_user.first()
 
-    if user_exists.first():
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
-                            detail="Email already registered.")
+    if existing_user:
+        if existing_user.email == user.email:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail="Email already registered.")
+
+        if existing_user.username == user.username:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail="Username already taken.")
 
     hashed_password = Hasher.get_hashed_password(user.password)
     user_obj = User.model_validate(user, update={'password': hashed_password})
