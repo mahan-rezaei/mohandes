@@ -113,7 +113,17 @@ async def refresh_token(data: RefreshToken, session: SessionDep):
 
 @router.post('/change-password', status_code=status.HTTP_200_OK)
 async def change_password(data: UserChangePassword, session: SessionDep, current_user: User=Depends(get_current_user)):
-    pass
+    if not Hasher.verify_password(data.old_password, current_user.password):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+                            detail="Invalid or password.")
+
+    current_user.password = Hasher.get_hashed_password(data.password)
+
+    session.add(current_user)
+    await session.commit()
+
+    return {'detail': "password changed successfully."}
+
 
 @router.get('/profile', status_code=status.HTTP_200_OK, response_model=ProfileRead)
 async def get_user_profile(session: SessionDep, current_user: User=Depends(get_current_user)):
