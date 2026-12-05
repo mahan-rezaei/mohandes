@@ -145,6 +145,6 @@ async def search_user(q: str=Query(min_length=2, max_length=30), session: Sessio
 
     if not users:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
-                            detail="no user matching this username.")
+                            detail="no user matched with this username.")
 
     return users
