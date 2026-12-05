@@ -152,7 +152,6 @@ async def upload_profile_image(
     session: SessionDep = None,
     current_user: User = Depends(get_current_user)
 ):
-    # 1. Validate content type
     allowed_types = {
         "image/jpeg",
         "image/png",
@@ -165,7 +164,6 @@ async def upload_profile_image(
             detail="Only JPEG, PNG and WEBP images are allowed."
         )
 
-    # 2. Read image
     contents = await image.read(MAX_FILE_SIZE + 1)
 
     if len(contents) > MAX_FILE_SIZE:
@@ -180,7 +178,6 @@ async def upload_profile_image(
             detail="Empty image file."
         )
 
-    # 3. Validate image
     try:
         img = Image.open(BytesIO(contents))
 
@@ -195,7 +192,6 @@ async def upload_profile_image(
         img = Image.open(BytesIO(contents))
         img = ImageOps.exif_transpose(img)
 
-        # Convert to RGB
         if img.mode in ("RGBA", "LA"):
             background = Image.new("RGB", img.size, "white")
             background.paste(img, mask=img.getchannel("A"))
@@ -213,7 +209,6 @@ async def upload_profile_image(
             detail="Invalid image file."
         )
 
-    # 4. Get user profile
     result = await session.exec(
         select(Profile).where(
             Profile.user_id == current_user.id
@@ -228,7 +223,6 @@ async def upload_profile_image(
             detail="Profile not found."
         )
 
-    # 5. Save image
     filename = f"{uuid4().hex}.jpg"
     file_path = UPLOAD_DIR / filename
 
@@ -258,7 +252,6 @@ async def upload_profile_image(
             detail="Could not upload profile image."
         )
 
-    # 6. Delete previous image
     if old_image:
         old_path = (Path("uploads") / old_image).resolve()
 
