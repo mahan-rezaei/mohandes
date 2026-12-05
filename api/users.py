@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status, HTTPException, Query
+from fastapi import status, HTTPException, Query, APIRouter, UploadFile, File
 from fastapi.params import Depends
 from dependencies import SessionDep
 from schemas.users import (UserCreate, UserVerify, UserLogin, RefreshToken,
@@ -10,9 +10,18 @@ from core.jwt_auth import sign_jwt, decode_jwt, create_token, ACCESS_TOKEN_EXPIR
 from fastapi.background import BackgroundTasks
 from services.smtp import send_email
 from dependencies import get_current_user
+from pathlib import Path
+from io import BytesIO
+from uuid import uuid4
+from PIL import Image, ImageOps, UnidentifiedImageError
+
 
 
 router = APIRouter(prefix="/users")
+
+UPLOAD_DIR = Path("uploads/profiles")
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+MAX_FILE_SIZE = 5 * 1024 * 1024
 
 
 @router.post('/register', status_code=status.HTTP_200_OK)
@@ -135,6 +144,131 @@ async def get_user_profile(session: SessionDep, current_user: User=Depends(get_c
                             detail="this user does not have profile.")
 
     return user_profile
+
+
+@router.post("/profile/image")
+async def upload_profile_image(
+    image: UploadFile = File(...),
+    session: SessionDep = None,
+    current_user: User = Depends(get_current_user)
+):
+    # 1. Validate content type
+    allowed_types = {
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+    }
+
+    if image.content_type not in allowed_types:
+        raise HTTPException(
+            status_code=400,
+            detail="Only JPEG, PNG and WEBP images are allowed."
+        )
+
+    # 2. Read image
+    contents = await image.read(MAX_FILE_SIZE + 1)
+
+    if len(contents) > MAX_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail="Image size must be less than 5MB."
+        )
+
+    if not contents:
+        raise HTTPException(
+            status_code=400,
+            detail="Empty image file."
+        )
+
+    # 3. Validate image
+    try:
+        img = Image.open(BytesIO(contents))
+
+        if img.format not in ("JPEG", "PNG", "WEBP"):
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid image format."
+            )
+
+        img.verify()
+
+        img = Image.open(BytesIO(contents))
+        img = ImageOps.exif_transpose(img)
+
+        # Convert to RGB
+        if img.mode in ("RGBA", "LA"):
+            background = Image.new("RGB", img.size, "white")
+            background.paste(img, mask=img.getchannel("A"))
+            img = background
+        else:
+            img = img.convert("RGB")
+
+    except (
+        UnidentifiedImageError,
+        OSError,
+        Image.DecompressionBombError
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid image file."
+        )
+
+    # 4. Get user profile
+    result = await session.exec(
+        select(Profile).where(
+            Profile.user_id == current_user.id
+        )
+    )
+
+    profile = result.first()
+
+    if not profile:
+        raise HTTPException(
+            status_code=404,
+            detail="Profile not found."
+        )
+
+    # 5. Save image
+    filename = f"{uuid4().hex}.jpg"
+    file_path = UPLOAD_DIR / filename
+
+    try:
+        img.save(
+            file_path,
+            format="JPEG",
+            quality=90,
+            optimize=True
+        )
+
+        old_image = profile.image
+
+        profile.image = f"profiles/{filename}"
+
+        session.add(profile)
+
+        await session.commit()
+        await session.refresh(profile)
+
+    except Exception:
+        await session.rollback()
+        file_path.unlink(missing_ok=True)
+
+        raise HTTPException(
+            status_code=500,
+            detail="Could not upload profile image."
+        )
+
+    # 6. Delete previous image
+    if old_image:
+        old_path = (Path("uploads") / old_image).resolve()
+
+        if old_path.parent == UPLOAD_DIR.resolve():
+            old_path.unlink(missing_ok=True)
+
+    return {
+        "message": "Profile image uploaded successfully.",
+        "image": f"/uploads/{profile.image}"
+    }
 
 
 @router.get('/search', status_code=status.HTTP_200_OK, response_model=list[UserRead])
