@@ -1,8 +1,8 @@
-from fastapi import APIRouter, status, HTTPException
+from fastapi import APIRouter, status, HTTPException, Query
 from fastapi.params import Depends
 from dependencies import SessionDep
 from schemas.users import (UserCreate, UserVerify, UserLogin, RefreshToken,
-                           ProfileRead, UserChangePassword)
+                           ProfileRead, UserChangePassword, UserRead)
 from sqlmodel import select, desc
 from models.users import User, OTP, Profile
 from core.security import Hasher
@@ -135,3 +135,16 @@ async def get_user_profile(session: SessionDep, current_user: User=Depends(get_c
                             detail="this user does not have profile.")
 
     return user_profile
+
+
+@router.get('/search', status_code=status.HTTP_200_OK, response_model=list[UserRead])
+async def search_user(q: str=Query(min_length=2, max_length=30), session: SessionDep=None):
+    statement = select(User).where(User.username.ilike(f"%{q}%")).limit(10)
+    result = await session.exec(statement)
+    users = result.all()
+
+    if not users:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="no user matching this username.")
+
+    return users
