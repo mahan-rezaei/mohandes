@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, field_serializer
 from datetime import datetime
 
 
@@ -16,6 +16,10 @@ class UserRead(UserBase):
     id: int
     created_at: datetime
     updated_at: datetime
+
+    @field_serializer('created_at', 'updated_at')
+    def serialize_dates(self, values: datetime):
+        return values.strftime('%Y-%m-%d')
 
 
 class UserVerify(BaseModel):
@@ -40,7 +44,12 @@ class UserChangePassword(BaseModel):
 class ProfileRead(BaseModel):
     id: int
     bio: str | None
+    image: str | None
 
     user: UserRead
     created_at: datetime
     updated_at: datetime
+
+    @field_serializer('created_at', 'updated_at')
+    def serialize_dates(self, values: datetime):
+        return values.strftime('%Y-%m-%d')
