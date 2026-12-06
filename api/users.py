@@ -4,6 +4,7 @@ from dependencies import SessionDep
 from schemas.users import (UserCreate, UserVerify, UserLogin, RefreshToken,
                            ProfileRead, UserChangePassword, UserRead)
 from sqlmodel import select, desc
+from sqlalchemy.orm import selectinload
 from models.users import User, OTP, Profile
 from core.security import Hasher
 from core.jwt_auth import sign_jwt, decode_jwt, create_token, ACCESS_TOKEN_EXPIRE
@@ -264,14 +265,21 @@ async def upload_profile_image(
     }
 
 
-@router.get('/search', status_code=status.HTTP_200_OK, response_model=list[UserRead])
+@router.get('/search', status_code=status.HTTP_200_OK, response_model=list[ProfileRead])
 async def search_user(q: str=Query(min_length=2, max_length=30), session: SessionDep=None):
-    statement = select(User).where(User.username.ilike(f"%{q}%")).limit(10)
-    result = await session.exec(statement)
-    users = result.all()
+    statement = (
+        select(Profile)
+        .join(User)
+        .where(User.username.ilike(f"%{q}%"))
+        .options(selectinload(Profile.user))
+        .limit(10)
+    )
 
-    if not users:
+    result = await session.exec(statement)
+    profiles = result.all()
+
+    if not profiles:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
                             detail="no user matched with this username.")
 
-    return users
+    return profiles
