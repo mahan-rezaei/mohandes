@@ -2,7 +2,7 @@ from fastapi import status, HTTPException, Query, APIRouter, UploadFile, File
 from fastapi.params import Depends
 from dependencies import SessionDep
 from schemas.users import (UserCreate, UserVerify, UserLogin, RefreshToken,
-                           ProfileRead, UserChangePassword, UserRead)
+                           ProfileRead, UserChangePassword, ProfileUpdate)
 from sqlmodel import select, desc
 from sqlalchemy.orm import selectinload
 from models.users import User, OTP, Profile
@@ -263,6 +263,26 @@ async def upload_profile_image(
         "message": "Profile image uploaded successfully.",
         "image": f"/uploads/{profile.image}"
     }
+
+
+@router.put("/profile-update", status_code=status.HTTP_200_OK)
+async def update_user_profile(data: ProfileUpdate, session: SessionDep, current_user: User=Depends(get_current_user)):
+    profile = current_user.profile
+
+    if not profile:
+        raise HTTPException(status_code=404,
+                            detail="Profile not found.")
+
+    updated_profile = data.model_dump(exclude_unset=True)
+
+    for key, value in updated_profile.items():
+        setattr(profile, key, value)
+
+    session.add(profile)
+    await session.commit()
+    await session.refresh(profile)
+
+    return profile
 
 
 @router.get('/search', status_code=status.HTTP_200_OK, response_model=list[ProfileRead])

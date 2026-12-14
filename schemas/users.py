@@ -53,3 +53,7 @@ class ProfileRead(BaseModel):
     @field_serializer('created_at', 'updated_at')
     def serialize_dates(self, values: datetime):
         return values.strftime('%Y-%m-%d')
+
+
+class ProfileUpdate(BaseModel):
+    bio: str | None
