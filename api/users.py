@@ -267,7 +267,10 @@ async def upload_profile_image(
 
 @router.put("/profile-update", status_code=status.HTTP_200_OK)
 async def update_user_profile(data: ProfileUpdate, session: SessionDep, current_user: User=Depends(get_current_user)):
-    profile = current_user.profile
+    result = await session.exec(select(User).options(selectinload(User.profile)).where(User.id == current_user.id))
+    user = result.first()
+
+    profile = user.profile
 
     if not profile:
         raise HTTPException(status_code=404,
